@@ -44,15 +44,21 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Locate project root and verify files
+      - name: Extract uploaded source ZIP and locate project
         id: project
         shell: bash
         run: |
           set -euo pipefail
-          ROOT="$(find . -type f -name settings.gradle -not -path './.git/*' -print -quit | xargs -r dirname)"
+          mkdir -p extracted
+          ZIP_FILE="$(find . -maxdepth 2 -type f -name '*.zip' -not -path './.git/*' -print -quit || true)"
+          if [ -n "$ZIP_FILE" ]; then
+            echo "Extracting source archive: $ZIP_FILE"
+            unzip -oq "$ZIP_FILE" -d extracted
+          fi
+          ROOT="$(find . extracted -type f -name settings.gradle -not -path './.git/*' -print -quit 2>/dev/null | xargs -r dirname || true)"
           if [ -z "$ROOT" ]; then
-            echo "settings.gradle was not found anywhere in the checked-out files."
-            find . -maxdepth 4 -type f | head -200
+            echo "settings.gradle was not found in repository files or extracted ZIP."
+            find . -maxdepth 5 -type f -not -path './.git/*' | head -200
             exit 1
           fi
           echo "Project root: $ROOT"
@@ -73,4 +79,3 @@ jobs:
           name: BiruFinance-4.0.0-Offline-debug-APK
           path: ${{ steps.project.outputs.root }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          
